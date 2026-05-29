@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Files to HTML</string>
+    <string name="pick_file">Pick a file to convert</string>
+    <string name="save_html">Save HTML</string>
+    <string name="share_html">Share HTML</string>
+    <string name="no_file_selected">No file selected yet.</string>
+    <string name="converting">Converting…</string>
+    <string name="conversion_failed">Conversion failed: %1$s</string>
+    <string name="saved_to">Saved HTML to %1$s</string>
+    <string name="ready_hint">Pick a text, Markdown, CSV, JSON, HTML, or image file. The app produces a single self-contained .html file you can upload to Claude.</string>
+</resources>

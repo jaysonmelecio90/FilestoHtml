@@ -1,72 +1,95 @@
 # CLAUDE.md
 
-This file gives guidance to Claude Code (and other AI assistants) when working in
-this repository.
-
-> **Status: New / empty repository.** As of the last update, this repo contained no
-> source code, build configuration, or tests. The sections below are a scaffold to be
-> filled in as the project takes shape. **Do not treat the placeholder content as fact —
-> verify against the actual codebase and update this file when real code lands.**
+Guidance for Claude Code (and other AI assistants) working in this repository.
 
 ## Project Overview
 
-`FilestoHtml` — based on the repository name, the intended purpose appears to be a tool
-that converts files into HTML. **This has not yet been confirmed by any code.** When the
-initial implementation is committed, replace this paragraph with an accurate description:
-what the tool does, who it's for, and the supported input/output formats.
+**Files to HTML** is an Android app (Kotlin) that converts a file into a single,
+self-contained HTML document — intended to be opened in a browser or uploaded to
+Claude. All content is inlined (images become base64 data URIs) so the output
+`.html` has no external dependencies.
+
+The conversion logic is intentionally dependency-free (no Markdown/CSV libraries):
+everything is implemented by hand in `FileToHtmlConverter`.
 
 ## Repository Structure
 
-_To be documented once code exists._ When adding the first modules, record the layout here,
-e.g.:
-
 ```
 .
-├── src/            # application source
-├── tests/          # test suite
-├── <entrypoint>    # CLI / server entry point
-└── ...
+├── app/
+│   ├── build.gradle                          # app module: SDK levels, deps
+│   ├── proguard-rules.pro
+│   └── src/
+│       ├── main/
+│       │   ├── AndroidManifest.xml           # activity + SEND/VIEW filters + FileProvider
+│       │   ├── java/com/filestohtml/
+│       │   │   ├── MainActivity.kt           # UI; SAF pick, save, share; incoming intents
+│       │   │   └── FileToHtmlConverter.kt    # pure conversion logic (the core)
+│       │   └── res/
+│       │       ├── layout/activity_main.xml
+│       │       ├── values/ (strings, colors, themes)
+│       │       ├── drawable/ + mipmap-anydpi-v26/  # adaptive launcher icon
+│       │       └── xml/file_paths.xml        # FileProvider paths (cacheDir/shared)
+│       └── test/java/com/filestohtml/
+│           └── FileToHtmlConverterTest.kt    # JVM unit tests for conversion
+├── .github/workflows/android.yml             # CI: unit tests + debug APK artifact
+├── build.gradle, settings.gradle, gradle.properties
+└── gradlew, gradle/wrapper/                   # Gradle wrapper 8.7
 ```
-
-Keep this tree current — it is the fastest orientation aid for a new contributor or agent.
 
 ## Development Workflow
 
-_To be documented._ Fill in the real commands once tooling is chosen. Typical entries:
+| Task                | Command                                  |
+| ------------------- | ---------------------------------------- |
+| Run unit tests      | `./gradlew test`                         |
+| Build debug APK     | `./gradlew assembleDebug`                |
+| Build release APK   | `./gradlew assembleRelease`              |
+| Lint (Android)      | `./gradlew lint`                         |
 
-| Task        | Command            |
-| ----------- | ------------------ |
-| Install     | _e.g._ `npm install` / `pip install -e .` |
-| Run         | _e.g._ `npm start` / `python -m filestohtml` |
-| Test        | _e.g._ `npm test` / `pytest` |
-| Lint/Format | _e.g._ `npm run lint` / `ruff check .` |
-| Build       | _e.g._ `npm run build` |
+Outputs land in `app/build/outputs/apk/`.
 
-**Verify each command actually works before recording it here.**
+### Important environment note
 
-## Conventions
+Building the APK requires the **Android SDK** (`ANDROID_HOME` / `sdk.dir`), which
+is **not** installed in the Claude Code web execution environment, and the Google
+Maven repository may be network-restricted there. Practical consequences:
 
-_To be established._ Capture decisions as they're made:
+- Do **not** assume `./gradlew assembleDebug` will succeed in the web sandbox.
+- The unit tests (`FileToHtmlConverterTest`) cover the pure-Kotlin logic and are
+  the primary local verification target, but they still need the Android SDK to
+  resolve the AGP plugin via Gradle.
+- The **GitHub Actions workflow** (`.github/workflows/android.yml`) is the source
+  of truth for "does it build": it installs the SDK, runs tests, and uploads the
+  debug APK as the artifact `files-to-html-debug-apk`. Verify changes there.
 
-- **Language / runtime & version** — e.g. Node 20+, Python 3.12+.
-- **Code style** — formatter and linter, line length, import ordering.
-- **Testing** — framework, where tests live, expected coverage.
-- **Commits** — message style (e.g. Conventional Commits).
-- **Naming** — file, function, and module naming patterns.
+## Key Conventions
+
+- **Language / build**: Kotlin, Android Gradle Plugin 8.5.2, Kotlin 1.9.24,
+  Gradle 8.7 (wrapper), JDK 17. minSdk 24, targetSdk/compileSdk 34.
+- **ViewBinding** is enabled; access views via `ActivityMainBinding`, not
+  `findViewById`.
+- **Conversion logic lives in `FileToHtmlConverter`** and must stay free of
+  Android framework dependencies *except* `android.util.Base64` (used only for
+  the image path). Keep new text-format logic framework-free so it remains
+  unit-testable on the JVM. If you add a path that touches the framework, cover
+  it with an instrumented test rather than a JVM unit test.
+- **Always HTML-escape** untrusted file content (`escape()`); the `.html`
+  passthrough is the only deliberately unescaped path.
+- **Output must remain self-contained** (no external CSS/JS/image references) so
+  the file is portable and uploadable to Claude.
+- When adding a new supported input format: extend the `when` in
+  `convert()`, add a body builder, update the support table in `README.md`, and
+  add a unit test in `FileToHtmlConverterTest`.
 
 ## Git Workflow
 
-- This repository was initialized empty; the first meaningful content is being added on a
-  feature branch.
-- Branch from the default branch for new work; do not commit directly to it unless asked.
+- Branch from the default branch; do not commit directly to it.
 - Write clear, descriptive commit messages.
-- Open a pull request for review rather than pushing to the default branch.
+- Open a pull request for review.
 
 ## Notes for AI Assistants
 
-- The codebase is currently a blank slate. Before documenting anything as established
-  behavior, confirm it exists in the committed code.
-- When you add substantial code, **update this file in the same change** so it stays
-  accurate.
-- Remove the "New / empty repository" status banner above once the project has real
-  source code and this document reflects it.
+- The fastest verification loop is `./gradlew test` for conversion logic, but it
+  needs the Android SDK — prefer relying on CI when working in the web sandbox.
+- Keep this file in sync: if you change the module layout, build versions, or
+  conventions above, update CLAUDE.md in the same change.
